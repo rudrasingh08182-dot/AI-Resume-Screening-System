@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Resume Screener</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050810;
+    --surface: #0d1117;
+    --card: #111827;
+    --border: #1f2937;
+    --accent: #6ee7b7;
+    --accent2: #818cf8;
+    --accent3: #fb923c;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: 
+      linear-gradient(rgba(110,231,183,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(110,231,183,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .glow-orb {
+    position: fixed;
+    width: 600px; height: 600px;
+    border-radius: 50%;
+    filter: blur(150px);
+    opacity: 0.12;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb1 { background: var(--accent); top: -200px; right: -100px; }
+  .orb2 { background: var(--accent2); bottom: -200px; left: -100px; }
+
+  /* Header */
+  header {
+    position: relative; z-index: 10;
+    padding: 24px 40px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .logo-text { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo-text span { color: var(--accent); }
+
+  .model-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    background: rgba(110,231,183,0.1);
+    border: 1px solid rgba(110,231,183,0.2);
+    padding: 6px 14px;
+    border-radius: 20px;
+  }
+
+  /* Main layout */
+  main {
+    position: relative; z-index: 5;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px;
+  }
+
+  /* Hero */
+  .hero {
+    text-align: center;
+    padding: 60px 0 50px;
+  }
+  .hero-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+  .hero h1 {
+    font-size: clamp(36px, 5vw, 64px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -2px;
+    margin-bottom: 20px;
+  }
+  .hero h1 .highlight {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero p {
+    color: var(--muted);
+    font-size: 18px;
+    max-width: 600px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 4px;
+    margin-bottom: 32px;
+    width: fit-content;
+  }
+  .tab {
+    padding: 10px 24px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .tab.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* Two column layout */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+  @media(max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* Textarea */
+  textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    padding: 16px;
+    resize: vertical;
+    min-height: 300px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+
+  /* Button */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 32px;
+    border-radius: 8px;
+    border: none;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #050810;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(110,231,183,0.3); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .actions { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; align-items: center; }
+
+  /* Score display */
+  .score-hero {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 40px;
+    text-align: center;
+  }
+  .score-ring {
+    position: relative;
+    width: 160px; height: 160px;
+    margin-bottom: 24px;
+  }
+  .score-ring svg {
+    width: 160px; height: 160px;
+    transform: rotate(-90deg);
+  }
+  .score-ring circle {
+    fill: none;
+    stroke-width: 10;
+    stroke-linecap: round;
+  }
+  .score-ring .track { stroke: var(--border); }
+  .score-ring .progress {
+    stroke: var(--accent);
+    stroke-dasharray: 440;
+    stroke-dashoffset: 440;
+    transition: stroke-dashoffset 1s cubic-bezier(0.4,0,0.2,1);
+  }
+  .score-number {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .score-value {
+    font-size: 40px; font-weight: 800;
+    letter-spacing: -2px;
+  }
+  .score-label { font-size: 12px; color: var(--muted); }
+
+  /* Metric cards */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    transition: border-color 0.2s;
+  }
+  .metric-card:hover { border-color: var(--accent); }
+  .metric-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .metric-value { font-size: 28px; font-weight: 800; letter-spacing: -1px; }
+  .metric-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Progress bar */
+  .prog-bar {
+    background: var(--border);
+    border-radius: 4px;
+    height: 6px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .prog-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 1s cubic-bezier(0.4,0,0.2,1);
+    width: 0;
+  }
+
+  /* Skills tags */
+  .skills-grid {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-top: 12px;
+  }
+  .skill-tag {
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .skill-matched {
+    background: rgba(110,231,183,0.1);
+    border: 1px solid rgba(110,231,183,0.3);
+    color: var(--accent);
+  }
+  .skill-missing {
+    background: rgba(248,113,113,0.1);
+    border: 1px solid rgba(248,113,113,0.3);
+    color: var(--danger);
+  }
+  .skill-bonus {
+    background: rgba(129,140,248,0.1);
+    border: 1px solid rgba(129,140,248,0.3);
+    color: var(--accent2);
+  }
+
+  /* Recommendation badge */
+  .rec-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 24px;
+    border-radius: 10px;
+    border: 1px solid;
+    margin-bottom: 24px;
+  }
+  .rec-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .rec-label { font-weight: 700; font-size: 16px; }
+  .rec-action { font-size: 13px; opacity: 0.7; }
+
+  /* Category bars */
+  .category-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .cat-name { font-size: 13px; width: 180px; flex-shrink: 0; color: var(--muted); }
+  .cat-bar-wrap { flex: 1; background: var(--border); border-radius: 4px; height: 8px; overflow: hidden; }
+  .cat-bar { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width 1s ease; width: 0; }
+  .cat-pct { font-size: 13px; font-weight: 700; width: 40px; text-align: right; }
+
+  /* Candidate table */
+  .candidate-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  .candidate-table th {
+    text-align: left;
+    padding: 12px 16px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .candidate-table td {
+    padding: 14px 16px;
+    border-bottom: 1px solid rgba(31,41,55,0.5);
+    vertical-align: middle;
+  }
+  .candidate-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .rank-badge {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800;
+    font-size: 12px;
+  }
+  .rank-1 { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #000; }
+  .rank-2 { background: linear-gradient(135deg, #94a3b8, #64748b); }
+  .rank-3 { background: linear-gradient(135deg, #cd7f32, #a0522d); }
+
+  /* Loading */
+  .loading {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .loading.show { display: flex; }
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Results */
+  #results { display: none; }
+  #results.show { display: block; }
+
+  /* Add candidate area */
+  .add-candidate {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-top: 16px;
+    cursor: pointer;
+    text-align: center;
+    color: var(--muted);
+    transition: all 0.2s;
+  }
+  .add-candidate:hover { border-color: var(--accent); color: var(--accent); }
+  .candidate-entry {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 12px;
+    position: relative;
+  }
+  .candidate-entry input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--accent);
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    outline: none;
+    margin-bottom: 8px;
+  }
+  .remove-btn {
+    position: absolute; top: 12px; right: 12px;
+    background: none; border: none;
+    color: var(--danger); cursor: pointer; font-size: 16px;
+  }
+
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .section-title {
+    font-size: 22px; font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+  .info-row {
+    display: flex; gap: 8px; align-items: center;
+    font-size: 13px; color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 8px;
+  }
+  .info-row strong { color: var(--text); }
+
+  .empty-state {
+    text-align: center;
+    padding: 80px 40px;
+    color: var(--muted);
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+  .empty-state p { max-width: 400px; margin: 0 auto; line-height: 1.6; }
+
+  /* Sample button */
+  .sample-btn {
+    font-size: 12px;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: 'Space Mono', monospace;
+    transition: all 0.2s;
+  }
+  .sample-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Pills row */
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    padding: 3px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .three-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+  @media(max-width:1100px){.three-col{grid-template-columns:1fr 1fr;}}
+  @media(max-width:700px){.three-col{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="glow-orb orb1"></div>
+<div class="glow-orb orb2"></div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🤖</div>
+    <div class="logo-text">Resume<span>AI</span></div>
+  </div>
+  <div class="model-badge">TF-IDF + Cosine Similarity · ML Powered</div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="hero-tag">✦ AI-Powered Recruitment Intelligence</div>
+    <h1>Smart Resume<br><span class="highlight">Screening System</span></h1>
+    <p>Analyze resumes with machine learning. Extract skills, compute match scores, and rank candidates against job requirements instantly.</p>
+  </div>
+
+  <!-- Tab navigation -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('single')">Single Candidate</button>
+    <button class="tab" onclick="switchTab('batch')">Batch Screening</button>
+    <button class="tab" onclick="switchTab('extractor')">Skill Extractor</button>
+  </div>
+
+  <!-- SINGLE CANDIDATE TAB -->
+  <div class="tab-panel active" id="tab-single">
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">
+          📄 Resume / CV
+          <button class="sample-btn" onclick="loadSampleResume()">Load Sample</button>
+        </div>
+        <textarea id="resume-input" placeholder="Paste resume text here...&#10;&#10;Include: contact info, summary, experience, education, skills..."></textarea>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          💼 Job Description
+          <button class="sample-btn" onclick="loadSampleJob()">Load Sample</button>
+        </div>
+        <textarea id="job-input" placeholder="Paste job description here...&#10;&#10;Include: responsibilities, requirements, qualifications..."></textarea>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="analyzeSingle()" id="analyze-btn">
+        <span>⚡</span> Analyze Match
+      </button>
+      <div class="loading" id="loading-single">
+        <div class="spinner"></div>
+        <span>Running ML analysis...</span>
+      </div>
+      <button class="btn btn-secondary" onclick="clearSingle()">Clear</button>
+    </div>
+
+    <div id="results">
+      <hr class="divider">
+      <div class="section-header">
+        <div class="section-title">Analysis Results</div>
+        <div id="rec-badge-wrap"></div>
+      </div>
+
+      <!-- Score + metrics -->
+      <div class="two-col">
+        <div class="card">
+          <div class="score-hero">
+            <div class="score-ring">
+              <svg viewBox="0 0 160 160">
+                <circle class="track" cx="80" cy="80" r="70"/>
+                <circle class="progress" id="score-circle" cx="80" cy="80" r="70"/>
+              </svg>
+              <div class="score-number">
+                <div class="score-value" id="score-val">0</div>
+                <div class="score-label">Match Score</div>
+              </div>
+            </div>
+            <div id="info-rows"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">📊 Metric Breakdown</div>
+          <div id="metrics-grid"></div>
+          <hr class="divider" style="margin:16px 0">
+          <div class="card-title">🎯 Category Scores</div>
+          <div id="category-scores"></div>
+        </div>
+      </div>
+
+      <!-- Skills -->
+      <div class="three-col">
+        <div class="card">
+          <div class="card-title" style="color: var(--accent)">✅ Matched Skills</div>
+          <div class="skills-grid" id="matched-skills"></div>
+        </div>
+        <div class="card">
+          <div class="card-title" style="color: var(--danger)">❌ Missing Skills</div>
+          <div class="skills-grid" id="missing-skills"></div>
+        </div>
+        <div class="card">
+          <div class="card-title" style="color: var(--accent2)">⭐ Bonus Skills</div>
+          <div class="skills-grid" id="bonus-skills"></div>
+        </div>
+      </div>
+
+      <!-- Sections detected -->
+      <div class="card">
+        <div class="card-title">🔍 Resume Sections Detected</div>
+        <div class="pills" id="sections-pills"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BATCH TAB -->
+  <div class="tab-panel" id="tab-batch">
+    <div class="two-col">
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title">💼 Job Description</div>
+          <textarea id="batch-job" placeholder="Paste job description here..." style="min-height:200px"></textarea>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" onclick="analyzeBatch()">
+            <span>🚀</span> Screen All Candidates
+          </button>
+          <div class="loading" id="loading-batch">
+            <div class="spinner"></div>
+            <span>Screening candidates...</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card-title" style="margin-bottom:12px">👥 Candidates</div>
+        <div id="candidate-list">
+          <!-- Candidates added here -->
+        </div>
+        <div class="add-candidate" onclick="addCandidate()">
+          + Add Candidate
+        </div>
+      </div>
+    </div>
+
+    <div id="batch-results" style="display:none">
+      <hr class="divider">
+      <div class="section-title" style="margin-bottom:24px">🏆 Candidate Rankings</div>
+      <div class="card">
+        <table class="candidate-table" id="rank-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Candidate</th>
+              <th>Match Score</th>
+              <th>Skills Found</th>
+              <th>Experience</th>
+              <th>Education</th>
+              <th>Recommendation</th>
+            </tr>
+          </thead>
+          <tbody id="rank-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXTRACTOR TAB -->
+  <div class="tab-panel" id="tab-extractor">
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">📝 Input Text</div>
+        <textarea id="extractor-input" placeholder="Paste any text — resume, job description, LinkedIn profile...&#10;&#10;The ML model will identify and categorize all technical and soft skills." style="min-height:350px"></textarea>
+        <div class="actions">
+          <button class="btn btn-primary" onclick="extractSkills()">
+            <span>🔬</span> Extract Skills
+          </button>
+          <div class="loading" id="loading-extract">
+            <div class="spinner"></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div id="extract-results">
+          <div class="empty-state">
+            <div class="icon">🧬</div>
+            <p>Paste text on the left and click Extract Skills to identify all technical and soft skills using ML.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── ML Engine (in-browser replica of Python backend) ──────────────────────
+const SKILL_CATEGORIES = {
+  "Programming Languages": ["python","java","javascript","typescript","c++","c#","ruby","go","rust","kotlin","swift","scala","r","matlab","perl","php","dart","elixir","haskell"],
+  "Web Frameworks": ["react","angular","vue","django","flask","fastapi","spring","express","nextjs","nuxt","laravel","rails","asp.net","svelte","gatsby"],
+  "Data & ML": ["machine learning","deep learning","nlp","computer vision","tensorflow","pytorch","keras","scikit-learn","pandas","numpy","spark","hadoop","data science","statistics","regression","classification","clustering","neural network","transformer","bert","gpt","llm","reinforcement learning"],
+  "Cloud & DevOps": ["aws","azure","gcp","docker","kubernetes","terraform","jenkins","ci/cd","ansible","linux","git","github","gitlab","devops","microservices","serverless","lambda","s3","ec2"],
+  "Databases": ["sql","mysql","postgresql","mongodb","redis","elasticsearch","cassandra","dynamodb","oracle","sqlite","neo4j","influxdb","nosql"],
+  "Soft Skills": ["leadership","communication","teamwork","problem solving","agile","scrum","project management","collaboration","mentoring","presentation","analytical"]
+};
+
+const ALL_SKILLS = {};
+for(const [cat, skills] of Object.entries(SKILL_CATEGORIES)){
+  for(const s of skills) ALL_SKILLS[s] = cat;
+}
+
+const STOP_WORDS = new Set(["a","an","the","is","are","was","were","be","been","being","have","has","had","do","does","did","will","would","could","should","may","might","shall","can","to","of","in","for","on","with","at","by","from","as","and","or","but","if","this","that","these","those","i","we","you","he","she","they","it","my","our","your","his","her","their","its","not","no","nor","so","yet","both","either","also","about","which","who","whom","when","where","why","how","all","each","more","most","other","some","such","than","then","there","through","under","while","during","after","before","above","below","between","into","through"]);
+
+function tokenize(text){
+  return text.toLowerCase().replace(/[^a-z0-9\s+#]/g,' ').split(/\s+/).filter(t => t.length > 1 && !STOP_WORDS.has(t));
+}
+
+function extractSkillsFromText(text){
+  const lower = text.toLowerCase();
+  const found = {};
+  const tokens = tokenize(lower);
+  for(const t of tokens) if(ALL_SKILLS[t]) found[t] = ALL_SKILLS[t];
+  for(const skill of Object.keys(ALL_SKILLS)){
+    if(skill.includes(' ') && lower.includes(skill)) found[skill] = ALL_SKILLS[skill];
+  }
+  return found;
+}
+
+function extractExperienceYears(text){
+  const patterns = [
+    /(\d+)\+?\s*years?\s+of\s+experience/gi,
+    /(\d+)\+?\s*years?\s+experience/gi,
+    /experience\s+of\s+(\d+)\+?\s*years?/gi,
+    /(\d+)\+?\s*yrs?\s+exp/gi
+  ];
+  let years = [];
+  for(const p of patterns){
+    const m = [...text.matchAll(p)];
+    years.push(...m.map(x => parseInt(x[1])));
+  }
+  return years.length ? Math.max(...years) : 0;
+}
+
+function extractEducation(text){
+  const lower = text.toLowerCase();
+  if(/phd|ph\.d|doctorate|doctoral/.test(lower)) return "PhD";
+  if(/master|msc|m\.s\.|m\.tech|mtech|mba|m\.e\./.test(lower)) return "Master's";
+  if(/bachelor|bsc|b\.s\.|b\.tech|btech|b\.e\.|undergraduate/.test(lower)) return "Bachelor's";
+  if(/associate|diploma/.test(lower)) return "Associate";
+  return "Not specified";
+}
+
+// TF-IDF implementation
+function buildTFIDF(docs){
+  const N = docs.length;
+  const tokenized = docs.map(tokenize);
+  const df = {};
+  for(const tokens of tokenized){
+    for(const t of new Set(tokens)){
+      df[t] = (df[t]||0)+1;
+    }
+  }
+  return tokenized.map(tokens => {
+    const tf = {};
+    for(const t of tokens) tf[t] = (tf[t]||0)+1;
+    const vec = {};
+    for(const [t, count] of Object.entries(tf)){
+      const idf = Math.log(N/(df[t]||1)+1);
+      vec[t] = (1+Math.log(count))*idf;
+    }
+    return vec;
+  });
+}
+
+function cosineSim(a, b){
+  let dot=0, magA=0, magB=0;
+  const keys = new Set([...Object.keys(a),...Object.keys(b)]);
+  for(const k of keys){
+    const va = a[k]||0, vb = b[k]||0;
+    dot += va*vb; magA += va*va; magB += vb*vb;
+  }
+  if(!magA||!magB) return 0;
+  return dot/Math.sqrt(magA*magB);
+}
+
+function analyzeResume(resumeText, jobText){
+  const [rVec, jVec] = buildTFIDF([resumeText, jobText]);
+  const cosScore = cosineSim(rVec, jVec);
+  
+  const skillsFound = extractSkillsFromText(resumeText);
+  const jobSkills = extractSkillsFromText(jobText);
+  
+  const matched={}, missing={}, bonus={};
+  for(const [s,c] of Object.entries(skillsFound)){
+    if(jobSkills[s]) matched[s]=c; else bonus[s]=c;
+  }
+  for(const [s,c] of Object.entries(jobSkills)){
+    if(!skillsFound[s]) missing[s]=c;
+  }
+  
+  const skillRatio = Object.keys(jobSkills).length ? Object.keys(matched).length/Object.keys(jobSkills).length : 0;
+  const expYears = extractExperienceYears(resumeText);
+  const reqExp = extractExperienceYears(jobText);
+  const expScore = (!reqExp||expYears>=reqExp) ? 1 : Math.min(expYears/Math.max(reqExp,1),1);
+  const education = extractEducation(resumeText);
+  
+  const catScores = {};
+  for(const cat of Object.keys(SKILL_CATEGORIES)){
+    const catJob = Object.entries(jobSkills).filter(([,c])=>c===cat).map(([s])=>s);
+    const catResume = Object.entries(skillsFound).filter(([,c])=>c===cat).map(([s])=>s);
+    if(catJob.length) catScores[cat] = Math.round(catJob.filter(s=>skillsFound[s]).length/catJob.length*100);
+  }
+  
+  const finalScore = Math.min(cosScore*0.40 + skillRatio*0.35 + expScore*0.15 + 0.10, 1.0);
+  
+  return {
+    overall_score: Math.round(finalScore*1000)/10,
+    cosine_similarity: Math.round(cosScore*1000)/10,
+    skill_match_ratio: Math.round(skillRatio*1000)/10,
+    experience_score: Math.round(expScore*1000)/10,
+    experience_years: expYears,
+    required_experience: reqExp,
+    education,
+    matched_skills: matched,
+    missing_skills: missing,
+    bonus_skills: bonus,
+    total_skills_found: Object.keys(skillsFound).length,
+    total_skills_required: Object.keys(jobSkills).length,
+    category_scores: catScores,
+    sections_detected: detectSections(resumeText),
+    recommendation: getRecommendation(finalScore)
+  };
+}
+
+function detectSections(text){
+  const patterns={summary:/summary|objective|profile|about/i,experience:/experience|employment|work history/i,education:/education|academic|qualification/i,skills:/skills|technologies|competencies/i,projects:/projects|portfolio/i,certifications:/certif|award|achievement/i};
+  const found=['general'];
+  for(const [sec,pat] of Object.entries(patterns)){
+    if(pat.test(text)) found.push(sec);
+  }
+  return found;
+}
+
+function getRecommendation(score){
+  if(score>=0.80) return {label:"Strong Match",color:"#00d4aa",action:"Proceed to interview"};
+  if(score>=0.65) return {label:"Good Match",color:"#4fc3f7",action:"Review and consider"};
+  if(score>=0.50) return {label:"Partial Match",color:"#ffb74d",action:"Skills gap present"};
+  return {label:"Weak Match",color:"#ef5350",action:"Significant mismatch"};
+}
+
+// ── UI Functions ──────────────────────────────────────────────────
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const tabs=['single','batch','extractor'];
+    t.classList.toggle('active', tabs[i]===name);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p=>{
+    p.classList.toggle('active', p.id===`tab-${name}`);
+  });
+}
+
+function showLoading(id, show){
+  document.getElementById(id).classList.toggle('show', show);
+}
+
+function analyzeSingle(){
+  const resume = document.getElementById('resume-input').value.trim();
+  const job = document.getElementById('job-input').value.trim();
+  if(!resume || !job){ alert('Please fill in both fields.'); return; }
+  
+  document.getElementById('analyze-btn').disabled = true;
+  showLoading('loading-single', true);
+  
+  setTimeout(()=>{
+    const result = analyzeResume(resume, job);
+    showLoading('loading-single', false);
+    document.getElementById('analyze-btn').disabled = false;
+    renderResults(result);
+  }, 800);
+}
+
+function renderResults(r){
+  const res = document.getElementById('results');
+  res.classList.add('show');
+  res.scrollIntoView({behavior:'smooth', block:'start'});
+  
+  // Recommendation badge
+  const rec = r.recommendation;
+  document.getElementById('rec-badge-wrap').innerHTML = `
+    <div class="rec-badge" style="border-color:${rec.color}20;background:${rec.color}10">
+      <div class="rec-dot" style="background:${rec.color}"></div>
+      <div>
+        <div class="rec-label" style="color:${rec.color}">${rec.label}</div>
+        <div class="rec-action">${rec.action}</div>
+      </div>
+    </div>`;
+
+  // Score ring
+  const circumference = 2 * Math.PI * 70;
+  const offset = circumference - (r.overall_score/100) * circumference;
+  const color = r.overall_score >= 80 ? '#00d4aa' : r.overall_score >= 65 ? '#4fc3f7' : r.overall_score >= 50 ? '#ffb74d' : '#ef5350';
+  const circle = document.getElementById('score-circle');
+  circle.style.stroke = color;
+  circle.style.strokeDasharray = circumference;
+  document.getElementById('score-val').textContent = r.overall_score + '%';
+  document.getElementById('score-val').style.color = color;
+  setTimeout(()=>{ circle.style.strokeDashoffset = offset; }, 100);
+
+  // Info rows
+  document.getElementById('info-rows').innerHTML = `
+    <div class="info-row"><strong>${r.experience_years}yr</strong> experience ${r.required_experience ? `(req: ${r.required_experience}yr)` : ''}</div>
+    <div class="info-row"><strong>${r.education}</strong> education</div>
+    <div class="info-row"><strong>${r.total_skills_found}</strong> skills detected</div>
+    <div class="info-row"><strong>${r.total_skills_required}</strong> skills required</div>
+  `;
+
+  // Metrics
+  const metrics = [
+    {label:'TF-IDF Similarity', value: r.cosine_similarity+'%', pct: r.cosine_similarity},
+    {label:'Skill Coverage', value: r.skill_match_ratio+'%', pct: r.skill_match_ratio},
+    {label:'Experience Match', value: r.experience_score+'%', pct: r.experience_score},
+    {label:'Matched Skills', value: Object.keys(r.matched_skills).length, pct: (Object.keys(r.matched_skills).length/Math.max(r.total_skills_required,1))*100},
+  ];
+  document.getElementById('metrics-grid').innerHTML = `<div class="metrics-grid">${metrics.map(m=>`
+    <div class="metric-card">
+      <div class="metric-label">${m.label}</div>
+      <div class="metric-value">${m.value}</div>
+      <div class="prog-bar"><div class="prog-bar-fill" data-pct="${m.pct}"></div></div>
+    </div>`).join('')}</div>`;
+  setTimeout(()=>{
+    document.querySelectorAll('.prog-bar-fill').forEach(el=>{
+      el.style.width = Math.min(el.dataset.pct, 100) + '%';
+    });
+  }, 100);
+
+  // Category scores
+  document.getElementById('category-scores').innerHTML = Object.entries(r.category_scores).map(([cat, pct])=>`
+    <div class="category-item">
+      <div class="cat-name">${cat}</div>
+      <div class="cat-bar-wrap"><div class="cat-bar" data-pct="${pct}"></div></div>
+      <div class="cat-pct">${pct}%</div>
+    </div>`).join('') || '<div style="color:var(--muted);font-size:13px">No matching categories found</div>';
+  setTimeout(()=>{
+    document.querySelectorAll('.cat-bar').forEach(el=>{ el.style.width = el.dataset.pct + '%'; });
+  }, 100);
+
+  // Skills
+  const renderSkills = (skills, cls) => Object.keys(skills).length
+    ? Object.keys(skills).map(s=>`<div class="skill-tag ${cls}">${s}</div>`).join('')
+    : '<div style="color:var(--muted);font-size:13px">None</div>';
+  document.getElementById('matched-skills').innerHTML = renderSkills(r.matched_skills, 'skill-matched');
+  document.getElementById('missing-skills').innerHTML = renderSkills(r.missing_skills, 'skill-missing');
+  document.getElementById('bonus-skills').innerHTML = renderSkills(r.bonus_skills, 'skill-bonus');
+
+  // Sections
+  document.getElementById('sections-pills').innerHTML = r.sections_detected.map(s=>`<div class="pill">${s}</div>`).join('');
+}
+
+function clearSingle(){
+  document.getElementById('resume-input').value='';
+  document.getElementById('job-input').value='';
+  document.getElementById('results').classList.remove('show');
+}
+
+// ── Batch ──────────────────────────────────────────────────────────
+let candidates = [];
+
+function addCandidate(name='', text=''){
+  const id = Date.now();
+  candidates.push({id});
+  const wrap = document.getElementById('candidate-list');
+  const div = document.createElement('div');
+  div.className = 'candidate-entry';
+  div.dataset.id = id;
+  div.innerHTML = `
+    <input type="text" placeholder="Candidate Name" value="${name}" data-field="name">
+    <textarea placeholder="Paste resume text here..." style="min-height:120px;width:100%;margin:0">${text}</textarea>
+    <button class="remove-btn" onclick="removeCandidate(${id})">✕</button>
+  `;
+  wrap.appendChild(div);
+}
+
+function removeCandidate(id){
+  candidates = candidates.filter(c=>c.id!==id);
+  document.querySelector(`.candidate-entry[data-id="${id}"]`).remove();
+}
+
+function analyzeBatch(){
+  const job = document.getElementById('batch-job').value.trim();
+  if(!job){ alert('Please enter a job description.'); return; }
+  
+  const entries = document.querySelectorAll('.candidate-entry');
+  if(!entries.length){ alert('Please add at least one candidate.'); return; }
+  
+  const resumes = [...entries].map(e=>({
+    name: e.querySelector('input').value || 'Unnamed',
+    text: e.querySelector('textarea').value
+  })).filter(r=>r.text.trim());
+  
+  if(!resumes.length){ alert('Please add resume text for at least one candidate.'); return; }
+  
+  showLoading('loading-batch', true);
+  setTimeout(()=>{
+    const results = resumes.map((r,i)=>{
+      const res = analyzeResume(r.text, job);
+      return {...res, candidate_name: r.name, id: i};
+    }).sort((a,b)=>b.overall_score-a.overall_score).map((r,i)=>({...r, rank: i+1}));
+    showLoading('loading-batch', false);
+    renderBatch(results);
+  }, 1000);
+}
+
+function renderBatch(results){
+  document.getElementById('batch-results').style.display='block';
+  const body = document.getElementById('rank-body');
+  body.innerHTML = results.map(r=>{
+    const rec = r.recommendation;
+    const rankClass = r.rank<=3 ? `rank-${r.rank}` : '';
+    return `<tr>
+      <td><div class="rank-badge ${rankClass}">${r.rank}</div></td>
+      <td><strong>${r.candidate_name}</strong></td>
+      <td>
+        <strong style="color:${rec.color}">${r.overall_score}%</strong>
+        <div class="prog-bar" style="margin-top:4px;width:120px"><div class="prog-bar-fill" data-pct="${r.overall_score}" style="background:${rec.color}"></div></div>
+      </td>
+      <td>${Object.keys(r.matched_skills).length}/${r.total_skills_required}</td>
+      <td>${r.experience_years}yr</td>
+      <td>${r.education}</td>
+      <td><span class="skill-tag" style="background:${rec.color}15;border-color:${rec.color}40;color:${rec.color}">${rec.label}</span></td>
+    </tr>`;
+  }).join('');
+  setTimeout(()=>{
+    document.querySelectorAll('#rank-body .prog-bar-fill').forEach(el=>{ el.style.width=Math.min(el.dataset.pct,100)+'%'; });
+  }, 100);
+  document.getElementById('batch-results').scrollIntoView({behavior:'smooth'});
+}
+
+// ── Extractor ────────────────────────────────────────────────────
+function extractSkills(){
+  const text = document.getElementById('extractor-input').value.trim();
+  if(!text){ alert('Please enter some text.'); return; }
+  showLoading('loading-extract', true);
+  setTimeout(()=>{
+    const skills = extractSkillsFromText(text);
+    const grouped = {};
+    for(const [s,c] of Object.entries(skills)){
+      if(!grouped[c]) grouped[c]=[];
+      grouped[c].push(s);
+    }
+    showLoading('loading-extract', false);
+    const total = Object.keys(skills).length;
+    document.getElementById('extract-results').innerHTML = total ? `
+      <div style="margin-bottom:16px">
+        <div class="section-title">${total} Skills Found</div>
+        <div style="color:var(--muted);font-size:14px;margin-top:4px">Across ${Object.keys(grouped).length} categories</div>
+      </div>
+      ${Object.entries(grouped).map(([cat,sks])=>`
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title">${cat} <span style="color:var(--text);font-weight:800">${sks.length}</span></div>
+          <div class="skills-grid">${sks.map(s=>`<div class="skill-tag skill-matched">${s}</div>`).join('')}</div>
+        </div>`).join('')}
+    ` : `<div class="empty-state"><div class="icon">🔍</div><p>No skills detected. Try adding more technical terms.</p></div>`;
+  }, 400);
+}
+
+// ── Sample Data ───────────────────────────────────────────────────
+function loadSampleResume(){
+  document.getElementById('resume-input').value = `Sarah Chen | Machine Learning Engineer
+sarah.chen@email.com | GitHub: github.com/sarahchen
+
+SUMMARY
+ML Engineer with 7 years of experience specializing in NLP, computer vision, and production ML systems. 
+Led teams to deploy transformer-based models serving 10M+ daily users.
+
+EXPERIENCE
+Senior ML Engineer — NeuralTech Inc (2021-Present)
+• Built production NLP pipelines using PyTorch, BERT, and GPT-based models
+• Deployed deep learning models on AWS using Docker and Kubernetes
+• Used Python, scikit-learn, pandas, numpy for data preprocessing and model development
+• Managed PostgreSQL and MongoDB databases for feature storage
+• Led Agile/Scrum teams of 8 engineers, mentoring junior developers
+
+ML Engineer — DataVision (2019-2021)
+• Developed classification and regression models using TensorFlow and Keras
+• Built React dashboards using Flask APIs for model monitoring
+• Implemented Spark pipelines for large-scale data processing
+• Used Git, GitHub, Jenkins for CI/CD pipelines
+
+EDUCATION
+Master of Science in Machine Learning — Stanford University, 2017
+Bachelor of Science in Computer Science — UC Berkeley, 2015
+
+CERTIFICATIONS
+AWS Certified Machine Learning Specialty
+Google Professional Data Engineer
+
+SKILLS
+Python, Java, JavaScript, TypeScript, C++
+TensorFlow, PyTorch, Keras, scikit-learn, pandas, numpy, Spark
+AWS, GCP, Docker, Kubernetes, Terraform, Git, CI/CD
+PostgreSQL, MongoDB, Redis, Elasticsearch
+Machine Learning, Deep Learning, NLP, Computer Vision, Reinforcement Learning
+Leadership, Communication, Project Management, Agile, Scrum`;
+}
+
+function loadSampleJob(){
+  document.getElementById('job-input').value = `Senior Machine Learning Engineer
+
+We are looking for a talented Senior ML Engineer to join our AI team.
+
+REQUIREMENTS:
+• 5+ years of experience in machine learning and deep learning
+• Strong proficiency in Python with TensorFlow or PyTorch
+• Experience with NLP, transformer models (BERT, GPT)
+• Cloud deployment experience — AWS preferred
+• Docker and Kubernetes for containerization
+• SQL and NoSQL database experience
+• Strong communication and leadership skills
+• Master's degree in CS, ML, or related field
+
+RESPONSIBILITIES:
+• Design and implement production ML models
+• Lead a team of engineers and mentor juniors
+• Deploy and monitor ML systems at scale
+• Collaborate with product teams on AI features
+• Conduct code reviews and enforce best practices
+
+NICE TO HAVE:
+• Experience with Spark for big data processing
+• Knowledge of computer vision or reinforcement learning
+• Contributions to open source ML projects`;
+}
+
+// ── Init batch candidates ─────────────────────────────────────────
+addCandidate('Alice Johnson', 'Senior Python developer with 8 years experience. Expert in machine learning, TensorFlow, PyTorch, AWS, Docker, Kubernetes. PhD in Computer Science. Strong leadership and communication skills. Experience with PostgreSQL, MongoDB, Redis. Built NLP pipelines using BERT transformers.');
+addCandidate('Bob Martinez', 'Full Stack Developer, 3 years experience. Skilled in JavaScript, React, Node.js, Vue. Some Python experience. Used MySQL and MongoDB. Familiar with AWS basics. Agile team player.');
+addCandidate('Carol Wu', 'Data Scientist with 6 years experience. Python, scikit-learn, pandas, numpy, TensorFlow expert. Masters in Statistics. AWS, Docker experience. Published research in NLP and computer vision. PostgreSQL, Spark. Strong communication.');
+</script>
+</body>
+</html>
